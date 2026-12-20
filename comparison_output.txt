@@ -1,0 +1,67 @@
+Goal: Blank at the end (bottom-right)
+Comparing BFS vs A* (Manhattan) on 10 random solvable puzzles (scramble 25, seed 1).
+
+Puzzle 1:  8 1 4 0 6 5 3 7 2
+  BFS                      moves=23  expanded=86693    generated=108939   max frontier=22246    time=0.1842s
+  A* (Manhattan)           moves=23  expanded=818      generated=1267     max frontier=450      time=0.0048s
+
+Puzzle 2:  6 1 2 5 3 8 7 0 4
+  BFS                      moves=23  expanded=84670    generated=106532   max frontier=21862    time=0.1624s
+  A* (Manhattan)           moves=23  expanded=1997     generated=3080     max frontier=1085     time=0.0129s
+
+Puzzle 3:  4 1 6 0 3 2 7 5 8
+  BFS                      moves=9   expanded=197      generated=317      max frontier=120      time=0.0003s
+  A* (Manhattan)           moves=9   expanded=12       generated=23       max frontier=12       time=0.0001s
+
+Puzzle 4:  1 3 8 6 5 7 4 0 2
+  BFS                      moves=17  expanded=10513    generated=16275    max frontier=5762     time=0.0204s
+  A* (Manhattan)           moves=17  expanded=92       generated=152      max frontier=61       time=0.0006s
+
+Puzzle 5:  2 3 8 1 5 0 6 7 4
+  BFS                      moves=19  expanded=21876    generated=31719    max frontier=9843     time=0.0409s
+  A* (Manhattan)           moves=19  expanded=318      generated=511      max frontier=194      time=0.0019s
+
+Puzzle 6:  3 0 7 1 2 4 5 8 6
+  BFS                      moves=19  expanded=27744    generated=41158    max frontier=13415    time=0.0506s
+  A* (Manhattan)           moves=19  expanded=290      generated=467      max frontier=178      time=0.0018s
+
+Puzzle 7:  4 8 3 7 1 5 2 0 6
+  BFS                      moves=17  expanded=9628     generated=14724    max frontier=5096     time=0.0168s
+  A* (Manhattan)           moves=17  expanded=167      generated=277      max frontier=111      time=0.0010s
+
+Puzzle 8:  1 3 4 5 2 0 6 8 7
+  BFS                      moves=21  expanded=43669    generated=58965    max frontier=15296    time=0.0803s
+  A* (Manhattan)           moves=21  expanded=804      generated=1275     max frontier=472      time=0.0047s
+
+Puzzle 9:  7 1 2 0 3 6 4 5 8
+  BFS                      moves=17  expanded=10724    generated=16634    max frontier=5910     time=0.0196s
+  A* (Manhattan)           moves=17  expanded=281      generated=453      max frontier=173      time=0.0016s
+
+Puzzle 10:  2 0 8 4 5 1 7 6 3
+  BFS                      moves=17  expanded=11517    generated=18017    max frontier=6500     time=0.0203s
+  A* (Manhattan)           moves=17  expanded=184      generated=299      max frontier=116      time=0.0011s
+
+Puzzle  Algorithm                 Found  Moves  Expanded    Generated   Frontier   Time (s) 
+------  ------------------------  -----  -----  ----------  ----------  ---------  ---------
+1       BFS                       yes    23     86693       108939      22246      0.1842   
+1       A* (Manhattan)            yes    23     818         1267        450        0.0048   
+2       BFS                       yes    23     84670       106532      21862      0.1624   
+2       A* (Manhattan)            yes    23     1997        3080        1085       0.0129   
+3       BFS                       yes    9      197         317         120        0.0003   
+3       A* (Manhattan)            yes    9      12          23          12         0.0001   
+4       BFS                       yes    17     10513       16275       5762       0.0204   
+4       A* (Manhattan)            yes    17     92          152         61         0.0006   
+5       BFS                       yes    19     21876       31719       9843       0.0409   
+5       A* (Manhattan)            yes    19     318         511         194        0.0019   
+6       BFS                       yes    19     27744       41158       13415      0.0506   
+6       A* (Manhattan)            yes    19     290         467         178        0.0018   
+7       BFS                       yes    17     9628        14724       5096       0.0168   
+7       A* (Manhattan)            yes    17     167         277         111        0.001    
+8       BFS                       yes    21     43669       58965       15296      0.0803   
+8       A* (Manhattan)            yes    21     804         1275        472        0.0047   
+9       BFS                       yes    17     10724       16634       5910       0.0196   
+9       A* (Manhattan)            yes    17     281         453         173        0.0016   
+10      BFS                       yes    17     11517       18017       6500       0.0203   
+10      A* (Manhattan)            yes    17     184         299         116        0.0011   
+
+Results written to results.csv
