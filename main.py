@@ -1,176 +1,146 @@
-import argparse
-import random
-import sys
+from algorithms import astar, bfs
+from puzzle import (
+    GOAL_STATE,
+    count_inversions,
+    format_board,
+    is_solvable,
+    make_random_puzzle,
+    manhattan_distance,
+    parse_board,
+)
 
-from algorithms import ALGORITHM_LABELS, ALGORITHMS, DEFAULT_ALGORITHMS
-from compare import make_puzzles, run_comparison
-from puzzle import (GOAL_LABELS, GOALS, board_string, goal_by_name,
-                    inversion_count, is_solvable, manhattan_distance,
-                    parse_state, random_solvable_state, state_to_text)
 
-def print_solution(start, result, show_steps=True):
-    print("\nAlgorithm: %s" % result.algorithm)
-    if not result.found:
-        print("No solution found. Nodes expanded: %d, time: %.4fs"
-              % (result.nodes_expanded, result.elapsed_seconds))
+def print_result_summary(result):
+    moves = len(result["steps"])
+    expanded = result["nodes_expanded"]
+    max_frontier = result["max_frontier"]
+    seconds = result["time_seconds"]
+    print(
+        f"{result['algorithm']:<15} | moves: {moves:<2} | "
+        f"expanded: {expanded:<6} | max frontier: {max_frontier:<6} | "
+        f"time: {seconds:.4f}s"
+    )
+
+
+def print_solution_steps(start, result):
+    steps = result["steps"]
+    if len(steps) == 0:
+        print("\nThe puzzle is already solved.")
         return
-    print("Solution length : %d move%s" % (result.path_length,
-                                           "" if result.path_length == 1 else "s"))
-    print("Nodes expanded  : %d" % result.nodes_expanded)
-    print("Nodes generated : %d" % result.nodes_generated)
-    print("Max frontier    : %d" % result.max_frontier)
-    print("Time            : %.4f seconds" % result.elapsed_seconds)
 
-    if not show_steps:
-        moves = " -> ".join(move for move, _ in result.solution)
-        print("\nMoves: %s" % (moves or "(already solved)"))
+    print(f"\nSolution steps ({len(steps)} moves, from {result['algorithm']}):")
+    print("Start:")
+    print(format_board(start))
+    for step_number, (move_name, board) in enumerate(steps, start=1):
+        print(f"Step {step_number}: move blank {move_name}")
+        print(format_board(board))
+
+
+def solve_and_show(start):
+    print("\nStart board:")
+    print(format_board(start))
+    print("Goal board:", " ".join(str(tile) for tile in GOAL_STATE))
+    print("Inversions:", count_inversions(start))
+    print("Manhattan distance:", manhattan_distance(start))
+
+    if not is_solvable(start):
+        print("Solvable: No. This board cannot reach the goal state.")
         return
 
-    print("\nStart:")
-    print(board_string(start))
-    for number, (move, nxt) in enumerate(result.solution, start=1):
-        print("Step %d: move the blank %s" % (number, move.upper()))
-        print(board_string(nxt))
-    print("Goal reached in %d move%s." % (result.path_length,
-                                         "" if result.path_length == 1 else "s"))
+    print("Solvable: Yes")
+    bfs_result = bfs(start)
+    astar_result = astar(start)
 
-def describe_state(state, goal):
-    print("Start state: %s" % state_to_text(state))
-    print(board_string(state))
-    print("Goal        : %s" % state_to_text(goal))
-    print("Inversions  : %d (counted against the selected goal)"
-          % inversion_count(state, goal))
-    print("Solvable    : %s" % ("yes" if is_solvable(state, goal)
-                                else "NO - this puzzle cannot be solved to that goal"))
-    print("Manhattan   : %d (a lower bound on the moves needed)"
-          % manhattan_distance(state, goal))
+    print("\nComparison:")
+    print_result_summary(bfs_result)
+    print_result_summary(astar_result)
 
-def cmd_solve(args):
-    goal = goal_by_name(args.goal)
-    if args.start:
-        try:
-            start = parse_state(args.start)
-        except ValueError as error:
-            print("Bad start state: %s" % error)
-            return 1
+    bfs_moves = [move_name for move_name, _ in bfs_result["steps"]]
+    if bfs_moves:
+        print("\nBFS move list:", " -> ".join(bfs_moves))
+
+    print_solution_steps(start, astar_result)
+
+
+def compare_random_puzzles():
+    text = input("How many random puzzles? [5]: ").strip()
+    if text == "":
+        count = 5
     else:
-        rng = random.Random(args.seed) if args.seed is not None else random.Random()
-        start = random_solvable_state(args.scramble, rng, goal)
+        try:
+            count = int(text)
+        except ValueError:
+            print("Please enter a whole number.")
+            return
+        if count < 1:
+            print("Please enter a number of 1 or higher.")
+            return
 
-    describe_state(start, goal)
-    if not is_solvable(start, goal):
-        print("\nStopping: no sequence of moves can solve this puzzle to the chosen goal.")
-        return 1
+    puzzles = []
+    while len(puzzles) < count:
+        board = make_random_puzzle(25)
+        if board not in puzzles:
+            puzzles.append(board)
 
-    keys = DEFAULT_ALGORITHMS if args.algorithm == "both" else (args.algorithm,)
-    for key in keys:
-        print_solution(start, ALGORITHMS[key](start, goal), show_steps=not args.quiet)
-    return 0
+    total_bfs_expanded = 0
+    total_astar_expanded = 0
+    total_bfs_time = 0.0
+    total_astar_time = 0.0
 
-def cmd_compare(args):
-    goal = goal_by_name(args.goal)
-    keys = tuple(ALGORITHMS) if args.all else tuple(args.algorithms)
-    puzzles = make_puzzles(args.puzzles, scramble=args.scramble, seed=args.seed,
-                           goal=goal)
-    print("Goal: %s" % GOAL_LABELS[args.goal])
-    print("Comparing %s on %d random solvable puzzles (scramble %d, seed %d)."
-          % (" vs ".join(ALGORITHM_LABELS[k] for k in keys),
-             len(puzzles), args.scramble, args.seed))
-    run_comparison(puzzles, keys, csv_path=args.csv, scramble=args.scramble,
-                   goal=goal, goal_name=args.goal)
-    return 0
+    print("\nComparing BFS and A* (Manhattan) on random puzzles (25 scramble moves):")
+    for number, board in enumerate(puzzles, start=1):
+        bfs_result = bfs(board)
+        astar_result = astar(board)
 
-def cmd_interactive(_args):
+        total_bfs_expanded += bfs_result["nodes_expanded"]
+        total_astar_expanded += astar_result["nodes_expanded"]
+        total_bfs_time += bfs_result["time_seconds"]
+        total_astar_time += astar_result["time_seconds"]
+
+        board_text = " ".join(str(tile) for tile in board)
+        print(f"\nPuzzle {number}: {board_text}")
+        print_result_summary(bfs_result)
+        print_result_summary(astar_result)
+
+    print("\nAverages:")
+    print(
+        f"BFS             | avg expanded: {total_bfs_expanded / count:<8.1f} | "
+        f"avg time: {total_bfs_time / count:.4f}s"
+    )
+    print(
+        f"A* (Manhattan)  | avg expanded: {total_astar_expanded / count:<8.1f} | "
+        f"avg time: {total_astar_time / count:.4f}s"
+    )
+
+
+def main():
     while True:
-        print("\n=== 8-puzzle ===")
-        print("1) Solve a puzzle I type in")
-        print("2) Solve a random puzzle")
-        print("3) Compare the algorithms on random puzzles")
-        print("4) Quit")
+        print("\n=== 8-Puzzle: BFS vs A* (Manhattan) ===")
+        print("1. Solve a puzzle you enter")
+        print("2. Solve a random puzzle")
+        print("3. Compare BFS and A* on random puzzles")
+        print("4. Quit")
         choice = input("Choice: ").strip()
 
-        goal_name = "end"
-        if choice in ("1", "2"):
-            answer = input("Goal: [1] blank at the end, [2] blank in the middle (default 1): ").strip()
-            goal_name = "middle" if answer == "2" else "end"
-        goal = goal_by_name(goal_name)
-
         if choice == "1":
-            text = input("Nine numbers, 0 for the blank (e.g. 1 2 3 4 5 6 7 8 0): ")
+            text = input("Enter 9 numbers (0 for blank), e.g. 1 2 3 4 5 6 0 7 8: ")
             try:
-                start = parse_state(text)
+                start = parse_board(text)
             except ValueError as error:
-                print("Bad state: %s" % error)
+                print("Invalid board:", error)
                 continue
-            describe_state(start, goal)
-            if not is_solvable(start, goal):
-                print("\nThis puzzle is not solvable to the chosen goal.")
-                continue
-            for key in DEFAULT_ALGORITHMS:
-                print_solution(start, ALGORITHMS[key](start, goal))
+            solve_and_show(start)
         elif choice == "2":
-            start = random_solvable_state(25, random.Random(), goal)
-            describe_state(start, goal)
-            for key in DEFAULT_ALGORITHMS:
-                print_solution(start, ALGORITHMS[key](start, goal))
+            start = make_random_puzzle(25)
+            solve_and_show(start)
         elif choice == "3":
-            count = input("How many puzzles? [5] ").strip() or "5"
-            try:
-                count = max(1, int(count))
-            except ValueError:
-                count = 5
-            run_comparison(make_puzzles(count, goal=goal), DEFAULT_ALGORITHMS,
-                           goal=goal, goal_name=goal_name)
+            compare_random_puzzles()
         elif choice in ("4", "q", "quit"):
-            print("Bye.")
-            return 0
+            print("Goodbye.")
+            break
         else:
-            print("Pick 1, 2, 3 or 4.")
+            print("Please enter 1, 2, 3, or 4.")
 
-def build_parser():
-    parser = argparse.ArgumentParser(
-        description="8-puzzle solver: BFS and A* (Manhattan distance), with a comparison mode.")
-    sub = parser.add_subparsers(dest="command")
-
-    solve = sub.add_parser("solve", help="solve one puzzle and print the steps")
-    solve.add_argument("--start", help='start state, e.g. "1 2 3 4 5 6 0 7 8"')
-    solve.add_argument("--random", action="store_true",
-                       help="use a random solvable puzzle (the default when --start is omitted)")
-    solve.add_argument("--goal", default="end", choices=sorted(GOALS),
-                       help="goal configuration (default: end)")
-    solve.add_argument("--scramble", type=int, default=25,
-                       help="how many random moves to scramble a random puzzle (default 25)")
-    solve.add_argument("--seed", type=int, default=None, help="seed for the random puzzle")
-    solve.add_argument("--algorithm", default="both", choices=["both"] + list(ALGORITHMS),
-                       help="which algorithm to run (default: both BFS and A*)")
-    solve.add_argument("--quiet", action="store_true", help="metrics only, no step-by-step boards")
-    solve.set_defaults(func=cmd_solve)
-
-    compare = sub.add_parser("compare", help="compare algorithms on several puzzles")
-    compare.add_argument("--puzzles", type=int, default=10, help="how many puzzles (default 10)")
-    compare.add_argument("--goal", default="end", choices=sorted(GOALS),
-                         help="goal configuration (default: end)")
-    compare.add_argument("--scramble", type=int, default=25,
-                         help="scramble depth for the puzzles (default 25)")
-    compare.add_argument("--seed", type=int, default=1, help="seed, so the run is repeatable")
-    compare.add_argument("--csv", default="results.csv", help="where to write the results CSV")
-    compare.add_argument("--all", action="store_true",
-                         help="also run the optional extra algorithms")
-    compare.add_argument("--algorithms", nargs="+", default=list(DEFAULT_ALGORITHMS),
-                         choices=list(ALGORITHMS), help="which algorithms to compare")
-    compare.set_defaults(func=cmd_compare)
-
-    menu = sub.add_parser("interactive", help="open the interactive menu")
-    menu.set_defaults(func=cmd_interactive)
-
-    return parser
-
-def main(argv=None):
-    parser = build_parser()
-    args = parser.parse_args(argv)
-    if not getattr(args, "command", None):
-        return cmd_interactive(args)
-    return args.func(args)
 
 if __name__ == "__main__":
-    sys.exit(main())
+    main()

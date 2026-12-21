@@ -1,112 +1,102 @@
-GOAL_BLANK_END = (1, 2, 3, 4, 5, 6, 7, 8, 0)
-GOAL_BLANK_MIDDLE = (1, 2, 3, 4, 0, 5, 6, 7, 8)
+import random
 
-GOALS = {"end": GOAL_BLANK_END, "middle": GOAL_BLANK_MIDDLE}
-GOAL_LABELS = {
-    "end": "Blank at the end (bottom-right)",
-    "middle": "Blank in the middle",
-}
-DEFAULT_GOAL_NAME = "end"
-GOAL_STATE = GOAL_BLANK_END
+GOAL_STATE = (1, 2, 3, 4, 5, 6, 7, 8, 0)
 
-SIZE = 3
-NUM_CELLS = 9
+MOVES = [
+    ("Up", -1, 0),
+    ("Down", 1, 0),
+    ("Left", 0, -1),
+    ("Right", 0, 1),
+]
 
-MOVES = (
-    ("Up",    -1,  0),
-    ("Down",   1,  0),
-    ("Left",   0, -1),
-    ("Right",  0,  1),
-)
 
-def goal_by_name(name):
-    try:
-        return GOALS[name]
-    except KeyError:
-        raise ValueError("unknown goal %r (choose from %s)"
-                         % (name, ", ".join(sorted(GOALS))))
+def parse_board(text):
+    parts = text.replace(",", " ").split()
+    if len(parts) != 9:
+        raise ValueError("Please enter exactly 9 numbers from 0 to 8.")
 
-def parse_state(text):
-    cleaned = text.replace(",", " ").replace("_", " ").strip()
-    if len(cleaned.split()) == 1 and len(cleaned) == 9:
-        parts = list(cleaned)
-    else:
-        parts = cleaned.split()
-    if len(parts) != NUM_CELLS:
-        raise ValueError("a state needs exactly 9 numbers, got %d" % len(parts))
-    try:
-        numbers = [int(p) for p in parts]
-    except ValueError:
-        raise ValueError("every cell must be an integer (0-8)")
-    if sorted(numbers) != list(range(NUM_CELLS)):
-        raise ValueError("the 9 cells must be the numbers 0-8, each used once")
+    numbers = []
+    for part in parts:
+        try:
+            numbers.append(int(part))
+        except ValueError:
+            raise ValueError("Every square must be a whole number from 0 to 8.")
+
+    if sorted(numbers) != list(range(9)):
+        raise ValueError("Use each number from 0 to 8 exactly once.")
+
     return tuple(numbers)
 
-def state_to_text(state):
-    return " ".join(str(n) for n in state)
 
-def board_string(state):
+def format_board(state):
     lines = ["+---+---+---+"]
-    for row in range(SIZE):
-        cells = []
-        for col in range(SIZE):
-            value = state[row * SIZE + col]
-            cells.append("|   " if value == 0 else "| %d " % value)
-        lines.append("".join(cells) + "|")
+    for row in range(3):
+        row_text = "|"
+        for col in range(3):
+            tile = state[row * 3 + col]
+            if tile == 0:
+                row_text += "   |"
+            else:
+                row_text += f" {tile} |"
+        lines.append(row_text)
         lines.append("+---+---+---+")
     return "\n".join(lines)
 
-def neighbours(state):
-    blank = state.index(0)
-    row, col = divmod(blank, SIZE)
-    result = []
-    for name, d_row, d_col in MOVES:
-        new_row, new_col = row + d_row, col + d_col
-        if 0 <= new_row < SIZE and 0 <= new_col < SIZE:
-            target = new_row * SIZE + new_col
-            cells = list(state)
-            cells[blank], cells[target] = cells[target], cells[blank]
-            result.append((name, tuple(cells)))
-    return result
 
-def inversion_count(state, goal=None):
-    if goal is None:
-        tiles = [tile for tile in state if tile != 0]
-    else:
-        position = {tile: index for index, tile in enumerate(goal)}
-        tiles = [position[tile] for tile in state if tile != 0]
-    count = 0
+def get_neighbors(state):
+    blank_index = state.index(0)
+    blank_row = blank_index // 3
+    blank_col = blank_index % 3
+
+    neighbors = []
+    for move_name, row_change, col_change in MOVES:
+        new_row = blank_row + row_change
+        new_col = blank_col + col_change
+        if 0 <= new_row < 3 and 0 <= new_col < 3:
+            target_index = new_row * 3 + new_col
+            board = list(state)
+            board[blank_index], board[target_index] = board[target_index], board[blank_index]
+            neighbors.append((move_name, tuple(board)))
+
+    return neighbors
+
+
+def count_inversions(state):
+    tiles = [tile for tile in state if tile != 0]
+    inversions = 0
     for i in range(len(tiles)):
         for j in range(i + 1, len(tiles)):
             if tiles[i] > tiles[j]:
-                count += 1
-    return count
+                inversions += 1
+    return inversions
 
-def is_solvable(state, goal=None):
-    if goal is None:
-        goal = GOAL_STATE
-    return inversion_count(state, goal) % 2 == 0
 
-def manhattan_distance(state, goal=GOAL_STATE):
+def is_solvable(state):
+    return count_inversions(state) % 2 == 0
+
+
+def manhattan_distance(state):
     total = 0
     for index, tile in enumerate(state):
         if tile == 0:
             continue
-        current_row, current_col = divmod(index, SIZE)
-        goal_row, goal_col = divmod(goal.index(tile), SIZE)
+        current_row = index // 3
+        current_col = index % 3
+        goal_index = GOAL_STATE.index(tile)
+        goal_row = goal_index // 3
+        goal_col = goal_index % 3
         total += abs(current_row - goal_row) + abs(current_col - goal_col)
     return total
 
-def misplaced_tiles(state, goal=GOAL_STATE):
-    return sum(1 for i, tile in enumerate(state) if tile != 0 and tile != goal[i])
 
-def random_solvable_state(steps=25, rng=None, goal=GOAL_STATE):
-    import random
-    rng = rng or random.Random()
-    state = goal
-    previous = None
+def make_random_puzzle(steps=25):
+    state = GOAL_STATE
+    previous_state = None
     for _ in range(steps):
-        options = [(name, nxt) for name, nxt in neighbours(state) if nxt != previous]
-        previous = state
-        _, state = rng.choice(options)
+        choices = []
+        for _, next_state in get_neighbors(state):
+            if next_state != previous_state:
+                choices.append(next_state)
+        previous_state = state
+        state = random.choice(choices)
     return state
